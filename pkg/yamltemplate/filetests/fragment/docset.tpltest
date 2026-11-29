@@ -27,8 +27,12 @@ test4
 ---
 test5: #@ len(docs())
 
-test6: #@ 0 in docs()
-test6a: #@ 3 in docs()
+#! checks for documents, like a list
+test6: #@ "str" in docs()
+test6a: #@ 123 in docs()
+test6b: #@ 0 in docs()
+test6c: #@ "other" in docs()
+test6d: #@ "str" not in docs()
 
 +++
 
@@ -55,4 +59,7 @@ key: 123
 ---
 test5: 3
 test6: true
-test6a: false
+test6a: true
+test6b: false
+test6c: false
+test6d: false

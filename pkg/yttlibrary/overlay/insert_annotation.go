@@ -101,8 +101,8 @@ func (a InsertAnnotation) Value(existingNode template.EvaluationNode) (interface
 	}
 
 	viaArgs := starlark.Tuple{
-		yamltemplate.NewGoValueWithYAML(existingVal).AsStarlarkValue(),
-		yamltemplate.NewGoValueWithYAML(newNode.GetValues()[0]).AsStarlarkValue(),
+		yamltemplate.NewListLikeValue(existingVal),
+		yamltemplate.NewListLikeValue(newNode.GetValues()[0]),
 	}
 
 	result, err := starlark.Call(a.thread, *a.via, viaArgs, []starlark.Tuple{})

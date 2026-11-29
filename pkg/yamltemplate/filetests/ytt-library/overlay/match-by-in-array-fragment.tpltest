@@ -1,0 +1,31 @@
+#@ load("@ytt:overlay", "overlay")
+
+#! `in` on an array yamlfragment (here l["resources"]) checks its items.
+
+#@ def left():
+rules:
+- resources:
+  - podsecuritypolicies
+- resources:
+  - configmaps
+#@ end
+
+#@ def right():
+rules:
+#@overlay/match by=lambda _,l,r: "podsecuritypolicies" in l["resources"]
+#@overlay/replace
+- resources:
+  - pods
+  - pods/attach
+#@ end
+
+--- #@ overlay.apply(left(), right())
+
++++
+
+rules:
+- resources:
+  - pods
+  - pods/attach
+- resources:
+  - configmaps

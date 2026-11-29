@@ -64,8 +64,8 @@ func (a AssertAnnotation) Check(existingNode template.EvaluationNode) error {
 	switch typedVal := (*a.via).(type) {
 	case starlark.Callable:
 		viaArgs := starlark.Tuple{
-			yamltemplate.NewGoValueWithYAML(existingVal).AsStarlarkValue(),
-			yamltemplate.NewGoValueWithYAML(newVal).AsStarlarkValue(),
+			yamltemplate.NewListLikeValue(existingVal),
+			yamltemplate.NewListLikeValue(newVal),
 		}
 
 		result, err := starlark.Call(a.thread, *a.via, viaArgs, []starlark.Tuple{})

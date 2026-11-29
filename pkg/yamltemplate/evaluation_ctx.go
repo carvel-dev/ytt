@@ -18,6 +18,9 @@ const (
 
 type EvaluationCtx struct {
 	implicitMapKeyOverrides bool
+	// listLikeRoot makes WrapRootValue return list-like fragments (see
+	// NewListLikeStarlarkFragment). Templates compiled by ytt set it.
+	listLikeRoot bool
 }
 
 var _ template.EvaluationCtxDialect = EvaluationCtx{}
@@ -229,5 +232,8 @@ func (e EvaluationCtx) ShouldWrapRootValue(nodeVal interface{}) bool {
 }
 
 func (e EvaluationCtx) WrapRootValue(val interface{}) interface{} {
-	return &StarlarkFragment{val}
+	if e.listLikeRoot {
+		return NewListLikeStarlarkFragment(val)
+	}
+	return NewStarlarkFragment(val)
 }

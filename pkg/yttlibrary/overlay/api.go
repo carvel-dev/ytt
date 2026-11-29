@@ -58,7 +58,7 @@ func (b overlayModule) Apply(
 		}
 	}
 
-	return yamltemplate.NewStarlarkFragment(result), nil
+	return yamltemplate.NewListLikeStarlarkFragment(result), nil
 }
 
 func (b overlayModule) Index(

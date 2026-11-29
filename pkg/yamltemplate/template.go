@@ -88,6 +88,7 @@ func (e *Template) Compile(docSet *yamlmeta.DocumentSet) (*template.CompiledTemp
 	return template.NewCompiledTemplate(e.name, code, e.instructions, e.nodes, template.EvaluationCtxDialects{
 		EvaluationCtxDialectName: EvaluationCtx{
 			implicitMapKeyOverrides: e.opts.ImplicitMapKeyOverrides,
+			listLikeRoot:            true,
 		},
 		texttemplate.EvaluationCtxDialectName: texttemplate.EvaluationCtx{},
 	}), nil
