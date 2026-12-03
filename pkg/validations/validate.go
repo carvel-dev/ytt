@@ -418,9 +418,9 @@ func (v NodeValidation) newStarlarkValue(node yamlmeta.Node) starlark.Value {
 
 	switch node.(type) {
 	case *yamlmeta.DocumentSet, *yamlmeta.Array, *yamlmeta.Map:
-		return yamltemplate.NewGoValueWithYAML(node).AsStarlarkValue()
+		return yamltemplate.NewListLikeValue(node)
 	case *yamlmeta.Document, *yamlmeta.MapItem, *yamlmeta.ArrayItem:
-		return yamltemplate.NewGoValueWithYAML(node.GetValues()[0]).AsStarlarkValue()
+		return yamltemplate.NewListLikeValue(node.GetValues()[0])
 	default:
 		panic(fmt.Sprintf("Unexpected node type %T (at or near %s)", node, node.GetPosition().AsCompactString()))
 	}

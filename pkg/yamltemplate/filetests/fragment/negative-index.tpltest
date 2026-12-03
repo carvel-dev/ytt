@@ -1,0 +1,26 @@
+#@ def array():
+- str
+- 123
+#@ end
+
+---
+#@ def docs():
+---
+str
+---
+123
+#@ end
+
+---
+#! like a list, a negative index counts from the end
+test1: #@ [array()[-1], array()[-2]]
+test2: #@ [docs()[-1], docs()[-2]]
+
++++
+
+test1:
+- 123
+- str
+test2:
+- 123
+- str

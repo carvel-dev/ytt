@@ -272,7 +272,7 @@ func (l *libraryValue) Eval(thread *starlark.Thread, f *starlark.Builtin,
 		return starlark.None, err
 	}
 
-	return yamltemplate.NewStarlarkFragment(result.DocSet), nil
+	return yamltemplate.NewListLikeStarlarkFragment(result.DocSet), nil
 }
 
 func (l *libraryValue) DataValues(thread *starlark.Thread, f *starlark.Builtin,

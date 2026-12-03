@@ -111,8 +111,8 @@ func (a ArrayItemMatchAnnotation) MatchNodes(leftArray *yamlmeta.Array) ([]int, 
 		for i, item := range leftArray.Items {
 			matcherArgs := starlark.Tuple{
 				starlark.MakeInt(i),
-				yamltemplate.NewGoValueWithYAML(item.Value).AsStarlarkValue(),
-				yamltemplate.NewGoValueWithYAML(a.newItem.Value).AsStarlarkValue(),
+				yamltemplate.NewListLikeValue(item.Value),
+				yamltemplate.NewListLikeValue(a.newItem.Value),
 			}
 
 			// TODO check thread correctness

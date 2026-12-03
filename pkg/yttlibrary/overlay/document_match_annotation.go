@@ -107,8 +107,8 @@ func (a DocumentMatchAnnotation) MatchNodes(leftDocSets []*yamlmeta.DocumentSet)
 			for j, item := range leftDocSet.Items {
 				matcherArgs := starlark.Tuple{
 					starlark.MakeInt(combinedIdx),
-					yamltemplate.NewGoValueWithYAML(item.Value).AsStarlarkValue(),
-					yamltemplate.NewGoValueWithYAML(a.newDoc.Value).AsStarlarkValue(),
+					yamltemplate.NewListLikeValue(item.Value),
+					yamltemplate.NewListLikeValue(a.newDoc.Value),
 				}
 
 				// TODO check thread correctness

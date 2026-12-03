@@ -78,8 +78,8 @@ func (a ReplaceAnnotation) Value(existingNode template.EvaluationNode) (interfac
 	}
 
 	viaArgs := starlark.Tuple{
-		yamltemplate.NewGoValueWithYAML(existingVal).AsStarlarkValue(),
-		yamltemplate.NewGoValueWithYAML(newNode.GetValues()[0]).AsStarlarkValue(),
+		yamltemplate.NewListLikeValue(existingVal),
+		yamltemplate.NewListLikeValue(newNode.GetValues()[0]),
 	}
 
 	// TODO check thread correctness
