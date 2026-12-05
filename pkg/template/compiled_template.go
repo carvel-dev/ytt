@@ -66,7 +66,8 @@ func (e *CompiledTemplate) CodeAtLine(pos *filepos.Position) *Line {
 func (e *CompiledTemplate) CodeAsString() string {
 	result := []string{}
 	cont := false
-	openQuote := "" // triple quote ("""/''') of a string still open at the start of a line
+	// triple quote ("""/''') of a string still open at the start of a line
+	openQuote := ""
 	for _, line := range e.code {
 		src := line.Instruction.AsString()
 		if !cont && openQuote == "" {
@@ -80,36 +81,59 @@ func (e *CompiledTemplate) CodeAsString() string {
 	return strings.Join(result, "\n")
 }
 
-// openTripleQuote returns the triple quote delimiter of the string that is still
-// open at the end of line (given the one open at its start), or "" if none.
-// shortcut: raw-string prefixes (r"""...""") are not special-cased, only `\` escapes.
+// openTripleQuote returns the triple quote delimiter of the string that is
+// still open at the end of line (given the one open at its start), or "".
+// shortcut: raw-string prefixes (r"""...""") are not special-cased.
 func openTripleQuote(line, open string) string {
 	for i := 0; i < len(line); i++ {
-		c := line[i]
-		switch {
-		case open != "":
-			if c == '\\' {
-				i++
-			} else if strings.HasPrefix(line[i:], open) {
-				open = ""
-				i += 2
-			}
-		case c == '#':
+		if open != "" {
+			i, open = scanTripleQuoted(line, i, open)
+			continue
+		}
+		switch line[i] {
+		case '#':
 			return ""
-		case c == '"' || c == '\'':
-			if q := strings.Repeat(string(c), 3); strings.HasPrefix(line[i:], q) {
-				open = q
-				i += 2
-				continue
-			}
-			for i++; i < len(line) && line[i] != c; i++ { // one-line string
-				if line[i] == '\\' {
-					i++
-				}
-			}
+		case '"', '\'':
+			i, open = scanQuote(line, i)
+		default:
 		}
 	}
 	return open
+}
+
+// scanQuote handles the quote at line[i]. It returns the index of the last
+// byte consumed and the triple quote delimiter it opens, if any.
+func scanQuote(line string, i int) (int, string) {
+	q := strings.Repeat(line[i:i+1], tripleQuoteLen)
+	if strings.HasPrefix(line[i:], q) {
+		return i + tripleQuoteLen - 1, q
+	}
+	return skipOneLineString(line, i), ""
+}
+
+// scanTripleQuoted consumes line[i] inside the triple-quoted string delimited
+// by open. It returns the index of the last byte consumed and the delimiter
+// still open, or "" if the string closes there.
+func scanTripleQuoted(line string, i int, open string) (int, string) {
+	if line[i] == '\\' {
+		return i + 1, open
+	}
+	if strings.HasPrefix(line[i:], open) {
+		return i + len(open) - 1, ""
+	}
+	return i, open
+}
+
+// skipOneLineString returns the index of the quote that closes the one-line
+// string starting at line[i], or len(line) if it does not close.
+func skipOneLineString(line string, i int) int {
+	quote := line[i]
+	for i++; i < len(line) && line[i] != quote; i++ {
+		if line[i] == '\\' {
+			i++
+		}
+	}
+	return i
 }
 
 func (e *CompiledTemplate) DebugCodeAsString() string {
