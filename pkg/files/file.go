@@ -198,6 +198,22 @@ func (r *File) Description() string { return r.src.Description() }
 
 func (r *File) OriginalRelativePath() string { return r.relPath }
 
+// OriginalLocalMode returns the permission bits of the local input file.
+func (r *File) OriginalLocalMode() (os.FileMode, bool) {
+	return sourceLocalMode(r.src)
+}
+
+func sourceLocalMode(src Source) (os.FileMode, bool) {
+	switch typedSrc := src.(type) {
+	case LocalSource:
+		return typedSrc.mode, typedSrc.hasMode
+	case *CachedSource:
+		return sourceLocalMode(typedSrc.src)
+	default:
+		return 0, false
+	}
+}
+
 func (r *File) MarkRelativePath(relPath string) { r.markedRelPath = &relPath }
 
 func (r *File) RelativePath() string {
@@ -308,9 +324,15 @@ func NewRegularFileLocalSource(path, dir string, fi os.FileInfo, opts SymlinkAll
 		if err != nil {
 			return LocalSource{}, fmt.Errorf("Checking symlink file '%s': %s", path, err)
 		}
+		if targetInfo, err := os.Stat(path); err == nil {
+			fi = targetInfo
+		}
 	}
 
-	return NewLocalSource(path, dir), nil
+	source := NewLocalSource(path, dir)
+	source.mode = fi.Mode().Perm()
+	source.hasMode = true
+	return source, nil
 }
 
 const (

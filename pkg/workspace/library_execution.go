@@ -38,6 +38,17 @@ type EvalExport struct {
 	Symbols starlark.StringDict
 }
 
+func newOutputFile(
+	file *files.File, relativePath string, data []byte,
+) files.OutputFile {
+	if mode, ok := file.OriginalLocalMode(); ok {
+		return files.NewOutputFileWithMode(
+			relativePath, data, file.Type(), mode,
+		)
+	}
+	return files.NewOutputFile(relativePath, data, file.Type())
+}
+
 // NewLibraryExecution configures a new instance of a LibraryExecution.
 func NewLibraryExecution(libraryCtx LibraryExecutionContext, ui ui.UI, templateLoaderOpts TemplateLoaderOpts, libraryExecFactory *LibraryExecutionFactory, skipDataValuesValidation bool) *LibraryExecution {
 
@@ -200,7 +211,9 @@ func (ll *LibraryExecution) Eval(values *datavalues.Envelope, libraryValues []*d
 		}
 
 		ll.ui.Debugf("### %s result\n%s", fileInLib.RelativePath(), resultDocBytes)
-		result.Files = append(result.Files, files.NewOutputFile(fileInLib.RelativePath(), resultDocBytes, fileInLib.File.Type()))
+		result.Files = append(result.Files, newOutputFile(
+			fileInLib.File, fileInLib.RelativePath(), resultDocBytes,
+		))
 	}
 
 	return result, nil
@@ -238,7 +251,9 @@ func (ll *LibraryExecution) eval(values *datavalues.Envelope, libraryValues []*d
 				resultStr := resultVal.AsString()
 
 				ll.ui.Debugf("### %s result\n%s", fileInLib.RelativePath(), resultStr)
-				outputFiles = append(outputFiles, files.NewOutputFile(fileInLib.RelativePath(), []byte(resultStr), fileInLib.File.Type()))
+				outputFiles = append(outputFiles, newOutputFile(
+					fileInLib.File, fileInLib.RelativePath(), []byte(resultStr),
+				))
 
 			default:
 				return nil, nil, nil, fmt.Errorf("Unknown file type")
