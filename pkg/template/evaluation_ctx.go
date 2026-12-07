@@ -232,14 +232,18 @@ func (e *EvaluationCtx) startNode(nodeTag NodeTag) error {
 	if len(e.parentNodes) > 0 {
 		commonParentTag := e.ancestors.FindCommonParentTag(
 			e.parentNodeTags[len(e.parentNodeTags)-1], nodeTag)
-		e.unwindToTag(commonParentTag)
-
-		err := e.dialect.PrepareNode(e.parentNodes[len(e.parentNodes)-1], nodeVal)
+		err := e.unwindToTag(commonParentTag)
 		if err != nil {
 			return err
 		}
 
-		err = e.parentNodes[len(e.parentNodes)-1].AddValue(nodeVal)
+		parent := e.parentNodes[len(e.parentNodes)-1]
+		err = e.dialect.PrepareNode(parent, nodeVal)
+		if err != nil {
+			return err
+		}
+
+		err = parent.AddValue(nodeVal)
 		if err != nil {
 			return err
 		}
@@ -261,13 +265,15 @@ func (e *EvaluationCtx) RootNodeAsStarlarkValue() starlark.Value {
 	return core.NewGoValue(val).AsStarlarkValue()
 }
 
-func (e *EvaluationCtx) unwindToTag(tag NodeTag) {
+func (e *EvaluationCtx) unwindToTag(tag NodeTag) error {
 	for i, parentTag := range e.parentNodeTags {
 		if parentTag.Equals(tag) {
 			e.parentNodes = e.parentNodes[:i+1]
 			e.parentNodeTags = e.parentNodeTags[:i+1]
-			return
+			return nil
 		}
 	}
-	panic(fmt.Sprintf("expected to find %s when unwinding", tag))
+	return fmt.Errorf("a function that starts a new document ('---') " +
+		"must be called through template.replace(), " +
+		"e.g. `--- #@ template.replace(func())`")
 }
