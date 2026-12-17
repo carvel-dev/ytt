@@ -116,7 +116,8 @@ end`)
 	filesToProcess := files.NewSortedFiles([]*files.File{
 		files.MustNewFileFromSource(files.NewBytesSource("config.yml", config)),
 		files.MustNewFileFromSource(files.NewBytesSource("job.lib.yml", job)),
-		files.MustNewFileFromSource(files.NewBytesSource("labels.star", labels)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("labels.star", labels)),
 	})
 
 	runAndCompare(t, filesToProcess, `jobs:
@@ -144,7 +145,8 @@ value: #@ assert.fail("expected failure")
 
 	filesToProcess := files.NewSortedFiles([]*files.File{
 		files.MustNewFileFromSource(files.NewBytesSource("config.yml", config)),
-		files.MustNewFileFromSource(files.NewBytesSource("helper.lib.yml", helper)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("helper.lib.yml", helper)),
 	})
 	runAndCompare(t, filesToProcess, "caught: true\n")
 }
@@ -158,10 +160,12 @@ value = template.replace({})`)
 
 	input := cmdtpl.Input{Files: []*files.File{
 		files.MustNewFileFromSource(files.NewBytesSource("config.yml", config)),
-		files.MustNewFileFromSource(files.NewBytesSource("config.star", module)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("config.star", module)),
 	}}
 	out := cmdtpl.NewOptions().RunWithFiles(input, ui.NewTTY(false))
-	require.ErrorContains(t, out.Err, "template.replace: requires an active template context")
+	require.ErrorContains(t, out.Err,
+		"template.replace: requires an active template context")
 }
 
 func TestDataListRelativeToDir(t *testing.T) {

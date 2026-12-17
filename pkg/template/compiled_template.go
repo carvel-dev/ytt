@@ -4,6 +4,7 @@
 package template
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -361,21 +362,24 @@ func (e *CompiledTemplate) tplSetMapItemKey(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.evalStack(thread).current().TplSetMapItemKey(thread, f, args, kwargs)
+	ctx := e.evalStack(thread).current()
+	return ctx.TplSetMapItemKey(thread, f, args, kwargs)
 }
 
 func (e *CompiledTemplate) tplStartNodeAnnotation(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.evalStack(thread).current().TplStartNodeAnnotation(thread, f, args, kwargs)
+	ctx := e.evalStack(thread).current()
+	return ctx.TplStartNodeAnnotation(thread, f, args, kwargs)
 }
 
 func (e *CompiledTemplate) tplCollectNodeAnnotation(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.evalStack(thread).current().TplCollectNodeAnnotation(thread, f, args, kwargs)
+	ctx := e.evalStack(thread).current()
+	return ctx.TplCollectNodeAnnotation(thread, f, args, kwargs)
 }
 
 func (e *CompiledTemplate) tplStartNode(
@@ -391,7 +395,7 @@ func (e *CompiledTemplate) TplReplaceNode(
 
 	stack := e.evalStack(thread)
 	if len(stack.ctxs) == 0 {
-		return starlark.None, fmt.Errorf("requires an active template context")
+		return starlark.None, errors.New("requires an active template context")
 	}
 	return stack.current().TplReplace(thread, f, args, kwargs)
 }
