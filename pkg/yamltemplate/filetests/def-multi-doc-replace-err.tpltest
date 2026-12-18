@@ -1,0 +1,18 @@
+#@ load("@ytt:template", "template")
+
+#@ def func1():
+hello: world
+---
+new: document
+#@ end
+
+--- #@ template.replace(func1())
+
++++
+
+ERR: 
+- __ytt_tplXXX_start_node: a function that starts a new document ('---') must also start its first document with '---' (on the line after `#@ def`) and be called through template.replace(), e.g. `--- #@ template.replace(func())`
+    in func1
+      stdin:5 | ---
+    in <toplevel>
+      stdin:9 | --- #@ template.replace(func1())
