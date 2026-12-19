@@ -274,7 +274,8 @@ func (e *EvaluationCtx) unwindToTag(tag NodeTag) error {
 		}
 	}
 	return fmt.Errorf("a function that starts a new document ('---') " +
-		"must also start its first document with '---' (on the line after `#@ def`) " +
+		"must also start its first document with '---' " +
+		"(on the line after `#@ def`) " +
 		"and be called through template.replace(), " +
 		"e.g. `--- #@ template.replace(func())`")
 }
