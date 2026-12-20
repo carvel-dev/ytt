@@ -484,6 +484,38 @@ str: str`)
 	require.EqualError(t, out.Err, expectedErrorMessage)
 }
 
+func TestDataValues_with_non_string_key_err(t *testing.T) {
+	yamlData := []byte(`
+#@data/values
+---
+general:
+  notifications:
+    recipients:
+    - admin@test.com
+    on:
+    - any`)
+
+	tplData := []byte(`
+#@ load("@ytt:data", "data")
+notifications: #@ data.values.general.notifications`)
+
+	filesToProcess := files.NewSortedFiles([]*files.File{
+		files.MustNewFileFromSource(files.NewBytesSource("data.yml", yamlData)),
+		files.MustNewFileFromSource(files.NewBytesSource("tpl.yml", tplData)),
+	})
+
+	tty := ui.NewTTY(false)
+	opts := cmdtpl.NewOptions()
+
+	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, tty)
+
+	expectedErrorMessage := "Overlaying data values " +
+		"(in following order: data.yml): " +
+		"expected data value key to be a string, but was boolean (data.yml:8)"
+
+	require.EqualError(t, out.Err, expectedErrorMessage)
+}
+
 func TestDataValues_overlay_child_defaults(t *testing.T) {
 	yamlTplData := []byte(`
 #@ load("@ytt:data", "data")

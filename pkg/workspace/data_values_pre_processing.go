@@ -73,6 +73,10 @@ func (pp DataValuesPreProcessing) apply(files []*FileInLibrary) (*datavalues.Env
 	if dvsDoc == nil {
 		dvsDoc = datavalues.NewEmptyDataValuesDocument()
 	}
+	err = yamlmeta.Walk(dvsDoc, stringKeysChecker{})
+	if err != nil {
+		return nil, nil, err
+	}
 	dataValues, err := datavalues.NewEnvelope(dvsDoc)
 	if err != nil {
 		return nil, nil, err
@@ -172,4 +176,21 @@ func (pp DataValuesPreProcessing) overlay(doc, overlay *yamlmeta.Document) (*yam
 	}
 
 	return result.(*yamlmeta.DocumentSet).Items[0], nil
+}
+
+// stringKeysChecker reports any map key that is not a string: data values
+// are exposed to templates as structs, which only support string keys.
+type stringKeysChecker struct{}
+
+func (stringKeysChecker) Visit(node yamlmeta.Node) error {
+	item, ok := node.(*yamlmeta.MapItem)
+	if !ok {
+		return nil
+	}
+	if _, isStr := item.Key.(string); !isStr {
+		return fmt.Errorf(
+			"expected data value key to be a string, but was %s (%s)",
+			yamlmeta.TypeName(item.Key), item.Position.AsCompactString())
+	}
+	return nil
 }
