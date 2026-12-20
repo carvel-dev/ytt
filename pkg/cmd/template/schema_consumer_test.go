@@ -897,7 +897,7 @@ values.yml:
 func TestSchema_defaults_partially_supplied_data_values(t *testing.T) {
 	opts := cmdtpl.NewOptions()
 
-	t.Run("an overlay on a default array only updates the matched item", func(t *testing.T) {
+	t.Run("only overlay the matched default array", func(t *testing.T) {
 		opts := cmdtpl.NewOptions()
 		opts.DataValuesFlags.Inspect = true
 		schemaYAML := `#@data/values-schema
@@ -931,9 +931,12 @@ apps:
 `
 
 		filesToProcess := files.NewSortedFiles([]*files.File{
-			files.MustNewFileFromSource(files.NewBytesSource("schema.yml", []byte(schemaYAML))),
-			files.MustNewFileFromSource(files.NewBytesSource("values.yml", []byte(dataValuesYAML))),
-			files.MustNewFileFromSource(files.NewBytesSource("overlay.yml", []byte(overlayYAML))),
+			files.MustNewFileFromSource(
+				files.NewBytesSource("schema.yml", []byte(schemaYAML))),
+			files.MustNewFileFromSource(
+				files.NewBytesSource("values.yml", []byte(dataValuesYAML))),
+			files.MustNewFileFromSource(
+				files.NewBytesSource("overlay.yml", []byte(overlayYAML))),
 		})
 
 		assertSucceedsDocSet(t, filesToProcess, expected, opts)
