@@ -897,6 +897,51 @@ values.yml:
 func TestSchema_defaults_partially_supplied_data_values(t *testing.T) {
 	opts := cmdtpl.NewOptions()
 
+	t.Run("only overlay the matched default array", func(t *testing.T) {
+		opts := cmdtpl.NewOptions()
+		opts.DataValuesFlags.Inspect = true
+		schemaYAML := `#@data/values-schema
+---
+apps:
+- name: ""
+  vars:
+  - ""
+`
+		dataValuesYAML := `#@data/values
+---
+apps:
+- name: app1
+- name: app2
+`
+		overlayYAML := `#@ load("@ytt:overlay", "overlay")
+#@data/values
+---
+apps:
+#@overlay/match by=overlay.map_key("name")
+- name: app1
+  vars:
+  - var1
+`
+		expected := `apps:
+- name: app1
+  vars:
+  - var1
+- name: app2
+  vars: []
+`
+
+		filesToProcess := files.NewSortedFiles([]*files.File{
+			files.MustNewFileFromSource(
+				files.NewBytesSource("schema.yml", []byte(schemaYAML))),
+			files.MustNewFileFromSource(
+				files.NewBytesSource("values.yml", []byte(dataValuesYAML))),
+			files.MustNewFileFromSource(
+				files.NewBytesSource("overlay.yml", []byte(overlayYAML))),
+		})
+
+		assertSucceedsDocSet(t, filesToProcess, expected, opts)
+	})
+
 	t.Run("defaults arrays to an empty list", func(t *testing.T) {
 		schemaYAML := `#@data/values-schema
 ---
