@@ -19,7 +19,7 @@ type OverlayPostProcessing struct {
 
 func (o OverlayPostProcessing) Apply() (map[*FileInLibrary]*yamlmeta.DocumentSet, error) {
 	overlayDocSets := map[*FileInLibrary][]*yamlmeta.Document{}
-	docSetsWithoutOverlays := []*yamlmeta.DocumentSet{}
+	var baseFiles []*FileInLibrary
 	docSetToFilesMapping := map[*yamlmeta.DocumentSet]*FileInLibrary{}
 
 	for file, docSet := range o.docSets {
@@ -38,7 +38,7 @@ func (o OverlayPostProcessing) Apply() (map[*FileInLibrary]*yamlmeta.DocumentSet
 
 		if len(newItems) > 0 {
 			docSet.Items = newItems
-			docSetsWithoutOverlays = append(docSetsWithoutOverlays, docSet)
+			baseFiles = append(baseFiles, file)
 			docSetToFilesMapping[docSet] = file
 		}
 	}
@@ -49,6 +49,15 @@ func (o OverlayPostProcessing) Apply() (map[*FileInLibrary]*yamlmeta.DocumentSet
 		sortedOverlayFiles = append(sortedOverlayFiles, file)
 	}
 	SortFilesInLibrary(sortedOverlayFiles)
+
+	// Document indexes and appends must follow the output file order.
+	if len(sortedOverlayFiles) > 0 {
+		SortFilesInLibrary(baseFiles)
+	}
+	docSetsWithoutOverlays := make([]*yamlmeta.DocumentSet, len(baseFiles))
+	for i, file := range baseFiles {
+		docSetsWithoutOverlays[i] = o.docSets[file]
+	}
 
 	var addedDocSet *yamlmeta.DocumentSet
 

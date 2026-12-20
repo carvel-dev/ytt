@@ -131,6 +131,48 @@ yamlfunc: yamlfunc`)
 	assert.Equal(t, expectedYAMLTplData, string(file.Bytes()))
 }
 
+func TestDocumentOverlaysUseAssignedFileOrder(t *testing.T) {
+	overlay := []byte(`
+#@ load("@ytt:overlay", "overlay")
+#@overlay/match by=overlay.index(0)
+---
+name: changed
+#@overlay/match by=overlay.all
+#@overlay/append
+---
+name: appended
+`)
+
+	// Input order interleaves nested files with a root file.
+	first := []byte("name: first\n---\nname: second\n")
+	middle := []byte("name: third\n")
+	last := []byte("name: fourth\n")
+	input := files.NewSortedFiles([]*files.File{
+		files.MustNewFileFromSource(
+			files.NewBytesSource("sub/z.yml", first)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("a.yml", middle)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("sub/y.yml", last)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("overlay.yml", overlay)),
+	})
+
+	out := cmdtpl.NewOptions().RunWithFiles(
+		cmdtpl.Input{Files: input}, ui.NewTTY(false))
+	require.NoError(t, out.Err)
+	want := []struct{ path, contents string }{
+		{"sub/z.yml", "name: changed\n---\nname: second\n"},
+		{"a.yml", "name: third\n"},
+		{"sub/y.yml", "name: fourth\n---\nname: appended\n"},
+	}
+	require.Len(t, out.Files, len(want))
+	for i, expected := range want {
+		assert.Equal(t, expected.path, out.Files[i].RelativePath())
+		assert.Equal(t, expected.contents, string(out.Files[i].Bytes()))
+	}
+}
+
 func TestDocumentOverlayDescriptiveError(t *testing.T) {
 	yamlTplData := []byte(`
 array:
