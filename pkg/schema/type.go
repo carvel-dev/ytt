@@ -162,7 +162,12 @@ func (m MapType) GetDefaultValue() interface{} {
 
 // GetDefaultValue provides the default value
 func (t MapItemType) GetDefaultValue() interface{} {
-	return &yamlmeta.MapItem{Key: t.Key, Value: t.defaultValue, Position: t.Position}
+	value := t.defaultValue
+	if node, ok := value.(yamlmeta.Node); ok {
+		// An overlay on one item must not mutate another item's default.
+		value = node.DeepCopyAsInterface()
+	}
+	return &yamlmeta.MapItem{Key: t.Key, Value: value, Position: t.Position}
 }
 
 // GetDefaultValue provides the default value
