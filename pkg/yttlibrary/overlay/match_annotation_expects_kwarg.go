@@ -143,8 +143,16 @@ func (a MatchAnnotationExpectsKwarg) checkInt(typedVal starlark.Int, matches []*
 	}
 
 	// the value is an integer, but too large for either int64 or
-	// uint64. It can never equal a node count, and it comes straight
-	// from the template, so report it rather than crashing ytt.
+	// uint64, so it can never equal a node count. For the conditional
+	// when= that is a mismatch that skips the overlay, matching how an
+	// in-range when= that does not match behaves. For expects= it comes
+	// straight from the template and is unsatisfiable, so report it
+	// rather than crashing ytt.
+	if a.when != nil {
+		errMsg := fmt.Sprintf("Expected number of matched nodes to be %s, but was %d%s",
+			typedVal.String(), len(matches), a.formatPositions(matches))
+		return MatchAnnotationNumMatchError{message: errMsg, fromWhen: true}
+	}
 	return fmt.Errorf("Expected '%s' to be an integer that fits in "+
 		"64 bits, but was %s",
 		MatchAnnotationKwargExpects, typedVal.String())

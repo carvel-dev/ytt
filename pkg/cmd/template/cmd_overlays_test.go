@@ -344,3 +344,42 @@ foo: 2
 	assert.Contains(t, out.Err.Error(),
 		"Expected 'expects' to be an integer that fits in 64 bits")
 }
+
+func TestDocumentOverlayWhenOversizedIntegerSkipsOverlay(t *testing.T) {
+	yamlTplData := []byte(`
+foo: 1
+`)
+
+	// when= shares checkInt with expects=. An integer too large for
+	// int64 and for uint64 can never equal a node count, so for the
+	// conditional when= it is a mismatch that skips the overlay, the
+	// same as an in-range when= that does not match, rather than the
+	// error (or former panic) the expects= path reports.
+	yamlOverlayTplData := []byte(`
+#@ load("@ytt:overlay", "overlay")
+#@overlay/match by=overlay.all, when=18446744073709551616
+---
+foo: 2
+`)
+
+	expectedYAMLTplData := `foo: 1
+`
+
+	filesToProcess := files.NewSortedFiles([]*files.File{
+		files.MustNewFileFromSource(
+			files.NewBytesSource("tpl.yml", yamlTplData)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("overlay.yml", yamlOverlayTplData)),
+	})
+
+	opts := cmdtpl.NewOptions()
+
+	out := opts.RunWithFiles(
+		cmdtpl.Input{Files: filesToProcess}, ui.NewTTY(false))
+	require.NoError(t, out.Err)
+	require.Len(t, out.Files, 1, "unexpected number of output files")
+
+	file := out.Files[0]
+	assert.Equal(t, "tpl.yml", file.RelativePath())
+	assert.Equal(t, expectedYAMLTplData, string(file.Bytes()))
+}
