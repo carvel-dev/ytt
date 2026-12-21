@@ -509,11 +509,41 @@ notifications: #@ data.values.general.notifications`)
 
 	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, tty)
 
-	expectedErrorMessage := "Overlaying data values " +
-		"(in following order: data.yml): " +
-		"expected data value key to be a string, but was boolean (data.yml:8)"
+	expectedErrorMessage := "expected data value key to be a string, " +
+		"but was boolean (data.yml:8)"
 
 	require.EqualError(t, out.Err, expectedErrorMessage)
+}
+
+func TestDataValues_with_non_string_key_inspect(t *testing.T) {
+	yamlData := []byte(`
+#@data/values
+---
+general:
+  on:
+  - any
+  1: one`)
+
+	filesToProcess := files.NewSortedFiles([]*files.File{
+		files.MustNewFileFromSource(files.NewBytesSource("data.yml", yamlData)),
+	})
+
+	tty := ui.NewTTY(false)
+	opts := cmdtpl.NewOptions()
+	opts.DataValuesFlags.Inspect = true
+
+	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, tty)
+	require.NoError(t, out.Err)
+
+	outBytes, err := out.DocSet.AsBytes()
+	require.NoError(t, err)
+
+	expected := `general:
+  true:
+  - any
+  1: one
+`
+	require.Equal(t, expected, string(outBytes))
 }
 
 func TestDataValues_overlay_child_defaults(t *testing.T) {

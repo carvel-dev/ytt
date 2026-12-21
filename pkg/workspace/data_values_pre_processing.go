@@ -73,10 +73,6 @@ func (pp DataValuesPreProcessing) apply(files []*FileInLibrary) (*datavalues.Env
 	if dvsDoc == nil {
 		dvsDoc = datavalues.NewEmptyDataValuesDocument()
 	}
-	err = yamlmeta.Walk(dvsDoc, stringKeysChecker{})
-	if err != nil {
-		return nil, nil, err
-	}
 	dataValues, err := datavalues.NewEnvelope(dvsDoc)
 	if err != nil {
 		return nil, nil, err
@@ -178,8 +174,14 @@ func (pp DataValuesPreProcessing) overlay(doc, overlay *yamlmeta.Document) (*yam
 	return result.(*yamlmeta.DocumentSet).Items[0], nil
 }
 
-// stringKeysChecker reports any map key that is not a string: data values
-// are exposed to templates as structs, which only support string keys.
+// checkDataValuesKeys returns an error for the first map key in doc that is
+// not a string: data values are exposed to templates as structs, which only
+// support string keys. It is called right before that conversion, so that
+// --data-values-inspect can still print such data values.
+func checkDataValuesKeys(doc *yamlmeta.Document) error {
+	return yamlmeta.Walk(doc, stringKeysChecker{})
+}
+
 type stringKeysChecker struct{}
 
 func (stringKeysChecker) Visit(node yamlmeta.Node) error {

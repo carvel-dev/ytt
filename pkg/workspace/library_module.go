@@ -293,6 +293,11 @@ func (l *libraryValue) DataValues(thread *starlark.Thread, f *starlark.Builtin,
 		return starlark.None, err
 	}
 
+	err = checkDataValuesKeys(astValues.Doc)
+	if err != nil {
+		return starlark.None, err
+	}
+
 	val := core.NewGoValueWithOpts(astValues.Doc.AsInterface(), core.GoValueOpts{MapIsStruct: true})
 	return val.AsStarlarkValue(), nil
 }
