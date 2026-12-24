@@ -232,6 +232,34 @@ rendered: #@ data.values
 func TestSchema_reports_violations_when_DataValues_are_the_wrong_Type(t *testing.T) {
 	opts := cmdtpl.NewOptions()
 
+	t.Run("when a null document replaces a map", func(t *testing.T) {
+		schemaYAML := `#@data/values-schema
+---
+required: true
+`
+		dataValuesYAML := `#! This document is empty.
+#@data/values
+---
+`
+		schema := files.NewBytesSource("schema.yml", []byte(schemaYAML))
+		values := files.NewBytesSource("values.yml", []byte(dataValuesYAML))
+		filesToProcess := files.NewSortedFiles([]*files.File{
+			files.MustNewFileFromSource(schema),
+			files.MustNewFileFromSource(values),
+		})
+
+		expectedErr := `
+values.yml:
+    |
+  3 | ---
+    |
+
+    = found: null
+    = expected: map (by schema.yml:2)
+`
+		assertFails(t, filesToProcess, expectedErr, opts)
+	})
+
 	t.Run("when map item's key is not among those declared in schema", func(t *testing.T) {
 		yamlTplData := []byte(`
 #@ load("@ytt:data", "data")
