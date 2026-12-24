@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 
+	"carvel.dev/ytt/pkg/filepos"
+	"carvel.dev/ytt/pkg/orderedmap"
 	"carvel.dev/ytt/pkg/schema"
 	"carvel.dev/ytt/pkg/workspace/datavalues"
 	"carvel.dev/ytt/pkg/yamlmeta"
@@ -172,4 +174,69 @@ func (pp DataValuesPreProcessing) overlay(doc, overlay *yamlmeta.Document) (*yam
 	}
 
 	return result.(*yamlmeta.DocumentSet).Items[0], nil
+}
+
+// checkDataValuesKeys returns an error for the first map key in doc that is
+// not a string: data values are exposed to templates as structs, which only
+// support string keys. It is called right before that conversion, so that
+// --data-values-inspect can still print such data values.
+func checkDataValuesKeys(doc *yamlmeta.Document) error {
+	return yamlmeta.Walk(doc, stringKeysChecker{})
+}
+
+type stringKeysChecker struct{}
+
+func (stringKeysChecker) Visit(node yamlmeta.Node) error {
+	if item, ok := node.(*yamlmeta.MapItem); ok {
+		if _, isStr := item.Key.(string); !isStr {
+			return nonStringDataValueKeyErr(item.Key, item.Position)
+		}
+	}
+	// Values computed by an expression (e.g. `#@ {1: "x"}`) are kept as Go
+	// values instead of nodes, so Walk does not descend into them.
+	for _, val := range node.GetValues() {
+		err := checkComputedValueKeys(val, node.GetPosition())
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkComputedValueKeys checks the keys of maps nested in val, which is
+// a value computed by an expression. Nodes are skipped, as Walk visits them.
+func checkComputedValueKeys(val any, pos *filepos.Position) error {
+	switch typedVal := val.(type) {
+	case *orderedmap.Map:
+		return checkComputedMapKeys(typedVal, pos)
+	case []any:
+		return checkComputedListKeys(typedVal, pos)
+	default:
+		return nil
+	}
+}
+
+func checkComputedMapKeys(m *orderedmap.Map, pos *filepos.Position) error {
+	return m.IterateErr(func(k, v any) error {
+		if _, isStr := k.(string); !isStr {
+			return nonStringDataValueKeyErr(k, pos)
+		}
+		return checkComputedValueKeys(v, pos)
+	})
+}
+
+func checkComputedListKeys(list []any, pos *filepos.Position) error {
+	for _, v := range list {
+		err := checkComputedValueKeys(v, pos)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func nonStringDataValueKeyErr(key any, pos *filepos.Position) error {
+	return fmt.Errorf(
+		"expected data value key to be a string, but was %s (%s)",
+		yamlmeta.TypeName(key), pos.AsCompactString())
 }

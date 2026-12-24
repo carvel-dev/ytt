@@ -207,6 +207,10 @@ func (ll *LibraryExecution) Eval(values *datavalues.Envelope, libraryValues []*d
 }
 
 func (ll *LibraryExecution) eval(values *datavalues.Envelope, libraryValues []*datavalues.Envelope, librarySchemas []*datavalues.SchemaEnvelope) ([]EvalExport, map[*FileInLibrary]*yamlmeta.DocumentSet, []files.OutputFile, error) {
+	err := checkDataValuesKeys(values.Doc)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 
 	loader := NewTemplateLoader(values, libraryValues, librarySchemas, ll.templateLoaderOpts, ll.libraryExecFactory, ll.ui)
 
