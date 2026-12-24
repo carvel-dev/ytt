@@ -132,6 +132,32 @@ func Test_FileMark_YAML_Shows_No_Warning(t *testing.T) {
 	assertStdoutAndStderr(t, stdout, stderr, expectedStdOut, expectedStdErr)
 }
 
+func Test_JSON_Output_Of_NaN_Is_An_Error(t *testing.T) {
+	yamlData := []byte("ok: 1\n---\nfoo: .nan\n")
+
+	filesToProcess := []*files.File{
+		files.MustNewFileFromSource(
+			files.NewBytesSource("nan.yml", yamlData)),
+	}
+
+	stdout := bytes.NewBufferString("")
+	stderr := bytes.NewBufferString("")
+	tty := ui.NewCustomWriterTTY(false, stdout, stderr)
+	opts := cmdtpl.NewOptions()
+	rfsOpts := cmdtpl.RegularFilesSourceOpts{
+		OutputType: cmdtpl.OutputType{Types: []string{"json"}},
+	}
+	rfs := cmdtpl.NewRegularFilesSource(rfsOpts, tty)
+
+	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, tty)
+	require.NoError(t, out.Err)
+
+	err := rfs.Output(out)
+	require.EqualError(t, err, "Marshaling combined template result: "+
+		"marshaling document: json: unsupported value: NaN")
+	require.Empty(t, stdout.String())
+}
+
 func Test_OutputType_Flag(t *testing.T) {
 	type example struct {
 		desc   string
