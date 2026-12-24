@@ -133,7 +133,7 @@ func Test_FileMark_YAML_Shows_No_Warning(t *testing.T) {
 }
 
 func Test_JSON_Output_Of_NaN_Is_An_Error(t *testing.T) {
-	yamlData := []byte("foo: .nan\n")
+	yamlData := []byte("ok: 1\n---\nfoo: .nan\n")
 
 	filesToProcess := []*files.File{
 		files.MustNewFileFromSource(
