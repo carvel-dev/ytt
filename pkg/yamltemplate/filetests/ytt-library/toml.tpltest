@@ -14,6 +14,17 @@ fragment:
 #@    b = 2
 #@ '''
 
+#@ datesAndTimes = '''
+#@  offset_utc = 1979-05-27T07:32:00Z
+#@  offset = 1979-05-27T00:32:00.5-07:00
+#@  local_datetime = 1979-05-27T07:32:00.999999
+#@  local_date = 1979-05-27
+#@  local_time = 07:32:00
+#@  array = [1979-05-27, 1980-01-01]
+#@  [[tables]]
+#@    date = 1979-05-27
+#@ '''
+
 encode:
   test1: #@ toml.encode({})
   test2: #@ toml.encode({"a": [1,2,3,456], "b": "str"})
@@ -26,6 +37,7 @@ decode:
   test1: #@ toml.decode("")
   test2: #@ toml.decode('a = [ 1, 2, 3, 456 ]\nb = "str"')
   test3: #@ toml.decode(arrayOfTables)
+  test4: #@ toml.decode(datesAndTimes)
 
 +++
 
@@ -68,3 +80,14 @@ decode:
     stuff:
     - a: 1
     - b: 2
+  test4:
+    array:
+    - "1979-05-27"
+    - "1980-01-01"
+    local_date: "1979-05-27"
+    local_datetime: 1979-05-27T07:32:00.999999
+    local_time: "07:32:00"
+    offset: "1979-05-27T00:32:00.5-07:00"
+    offset_utc: "1979-05-27T07:32:00Z"
+    tables:
+    - date: "1979-05-27"
