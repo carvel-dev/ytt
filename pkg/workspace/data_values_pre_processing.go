@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 
+	"carvel.dev/ytt/pkg/filepos"
+	"carvel.dev/ytt/pkg/orderedmap"
 	"carvel.dev/ytt/pkg/schema"
 	"carvel.dev/ytt/pkg/workspace/datavalues"
 	"carvel.dev/ytt/pkg/yamlmeta"
@@ -185,14 +187,56 @@ func checkDataValuesKeys(doc *yamlmeta.Document) error {
 type stringKeysChecker struct{}
 
 func (stringKeysChecker) Visit(node yamlmeta.Node) error {
-	item, ok := node.(*yamlmeta.MapItem)
-	if !ok {
-		return nil
+	if item, ok := node.(*yamlmeta.MapItem); ok {
+		if _, isStr := item.Key.(string); !isStr {
+			return nonStringDataValueKeyErr(item.Key, item.Position)
+		}
 	}
-	if _, isStr := item.Key.(string); !isStr {
-		return fmt.Errorf(
-			"expected data value key to be a string, but was %s (%s)",
-			yamlmeta.TypeName(item.Key), item.Position.AsCompactString())
+	// Values computed by an expression (e.g. `#@ {1: "x"}`) are kept as Go
+	// values instead of nodes, so Walk does not descend into them.
+	for _, val := range node.GetValues() {
+		err := checkComputedValueKeys(val, node.GetPosition())
+		if err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// checkComputedValueKeys checks the keys of maps nested in val, which is
+// a value computed by an expression. Nodes are skipped, as Walk visits them.
+func checkComputedValueKeys(val any, pos *filepos.Position) error {
+	switch typedVal := val.(type) {
+	case *orderedmap.Map:
+		return checkComputedMapKeys(typedVal, pos)
+	case []any:
+		return checkComputedListKeys(typedVal, pos)
+	default:
+		return nil
+	}
+}
+
+func checkComputedMapKeys(m *orderedmap.Map, pos *filepos.Position) error {
+	return m.IterateErr(func(k, v any) error {
+		if _, isStr := k.(string); !isStr {
+			return nonStringDataValueKeyErr(k, pos)
+		}
+		return checkComputedValueKeys(v, pos)
+	})
+}
+
+func checkComputedListKeys(list []any, pos *filepos.Position) error {
+	for _, v := range list {
+		err := checkComputedValueKeys(v, pos)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func nonStringDataValueKeyErr(key any, pos *filepos.Position) error {
+	return fmt.Errorf(
+		"expected data value key to be a string, but was %s (%s)",
+		yamlmeta.TypeName(key), pos.AsCompactString())
 }

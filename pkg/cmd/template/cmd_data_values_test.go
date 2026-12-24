@@ -515,6 +515,49 @@ notifications: #@ data.values.general.notifications`)
 	require.EqualError(t, out.Err, expectedErrorMessage)
 }
 
+func TestDataValues_with_non_string_key_in_computed_value_err(t *testing.T) {
+	const errPrefix = "expected data value key to be a string, but was "
+
+	cases := map[string]struct {
+		value       string
+		expectedErr string
+	}{
+		"map": {
+			value:       `#@ {1: "x"}`,
+			expectedErr: errPrefix + "integer (data.yml:4)",
+		},
+		"list": {
+			value:       `#@ [{"nested": {True: "x"}}]`,
+			expectedErr: errPrefix + "boolean (data.yml:4)",
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			yamlData := []byte(`
+#@data/values
+---
+settings: ` + tc.value)
+
+			tplData := []byte(`
+#@ load("@ytt:data", "data")
+settings: #@ data.values.settings`)
+
+			filesToProcess := files.NewSortedFiles([]*files.File{
+				files.MustNewFileFromSource(
+					files.NewBytesSource("data.yml", yamlData)),
+				files.MustNewFileFromSource(
+					files.NewBytesSource("tpl.yml", tplData)),
+			})
+
+			out := cmdtpl.NewOptions().RunWithFiles(
+				cmdtpl.Input{Files: filesToProcess}, ui.NewTTY(false))
+
+			require.EqualError(t, out.Err, tc.expectedErr)
+		})
+	}
+}
+
 func TestDataValues_with_non_string_key_inspect(t *testing.T) {
 	yamlData := []byte(`
 #@data/values
