@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
+	"time"
 
 	"carvel.dev/ytt/pkg/orderedmap"
 	"carvel.dev/ytt/pkg/template/core"
@@ -99,5 +100,31 @@ func (b tomlModule) Decode(_ *starlark.Thread, _ *starlark.Builtin, args starlar
 
 	valDecoded = orderedmap.Conversion{valDecoded}.FromUnorderedMaps()
 
-	return core.NewGoValue(valDecoded).AsStarlarkValue(), nil
+	opts := core.GoValueOpts{Convert: convertTime}
+
+	return core.NewGoValueWithOpts(valDecoded, opts).AsStarlarkValue(), nil
+}
+
+// convertTime represents TOML dates and times as strings, since Starlark has
+// no equivalent type (this matches how @ytt:yaml decodes timestamps).
+func convertTime(val any) (starlark.Value, bool) {
+	typedVal, ok := val.(time.Time)
+	if !ok {
+		return nil, false
+	}
+
+	// The TOML library marks values that have no offset through the name of
+	// their location.
+	var format string
+	switch typedVal.Location().String() {
+	case "datetime-local":
+		format = "2006-01-02T15:04:05.999999999"
+	case "date-local":
+		format = "2006-01-02"
+	case "time-local":
+		format = "15:04:05.999999999"
+	default:
+		format = time.RFC3339Nano
+	}
+	return starlark.String(typedVal.Format(format)), true
 }
