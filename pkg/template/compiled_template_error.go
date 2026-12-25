@@ -232,6 +232,8 @@ func (e CompiledTemplateMultiError) hintMsg(err CompiledTemplateError) string {
 		hintMsg = "use 'False' instead of 'false' for boolean assignment"
 	case err.Msg == "got newline, want ':'":
 		hintMsg = "missing colon at the end of 'if/for/def' statement?"
+	case err.Msg == "got identifier, want ','":
+		hintMsg = "missing ',' here or ')' on an earlier line?"
 	case err.Msg == "undefined: null":
 		hintMsg = "use 'None' instead of 'null' to indicate no value"
 	case err.Msg == "undefined: nil":
