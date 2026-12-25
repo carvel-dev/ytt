@@ -49,11 +49,16 @@ func (s StdinSource) RelativePath() (string, error) { return "stdin.yml", nil }
 func (s StdinSource) Bytes() ([]byte, error)        { return s.bytes, s.err }
 
 type LocalSource struct {
-	path string
-	dir  string
+	path    string
+	dir     string
+	mode    os.FileMode
+	hasMode bool
 }
 
-func NewLocalSource(path, dir string) LocalSource { return LocalSource{path, dir} }
+// NewLocalSource returns a source backed by a local file.
+func NewLocalSource(filePath, dir string) LocalSource {
+	return LocalSource{path: filePath, dir: dir}
+}
 
 // Description return LocalSource's (i.e. file's) path
 func (s LocalSource) Description() string { return fmt.Sprintf("file %s", s.path) }
