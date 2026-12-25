@@ -198,6 +198,23 @@ func (r *File) Description() string { return r.src.Description() }
 
 func (r *File) OriginalRelativePath() string { return r.relPath }
 
+// OriginalLocalPath returns the local filesystem path from which the file
+// was read.
+func (r *File) OriginalLocalPath() (string, bool) {
+	return sourceLocalPath(r.src)
+}
+
+func sourceLocalPath(src Source) (string, bool) {
+	switch typedSrc := src.(type) {
+	case LocalSource:
+		return filepath.ToSlash(typedSrc.path), true
+	case *CachedSource:
+		return sourceLocalPath(typedSrc.src)
+	default:
+		return "", false
+	}
+}
+
 func (r *File) MarkRelativePath(relPath string) { r.markedRelPath = &relPath }
 
 func (r *File) RelativePath() string {

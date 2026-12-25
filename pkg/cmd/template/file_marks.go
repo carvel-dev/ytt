@@ -5,6 +5,7 @@ package template
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -135,10 +136,25 @@ var (
 )
 
 func (s *FileMarksOpts) fileMarkMatches(file *files.File, path string) bool {
-	path = regexp.QuoteMeta(path)
-	path = strings.Replace(path, quotedMultiLevel, ".+", 1)
-	path = strings.Replace(path, quotedSingleLevel, "[^/]+", 1)
-	return regexp.MustCompile("^" + path + "$").MatchString(file.OriginalRelativePath())
+	isAbsPath := filepath.IsAbs(path)
+	path = filepath.ToSlash(path)
+	pattern := regexp.QuoteMeta(path)
+	pattern = strings.Replace(pattern, quotedMultiLevel, ".+", 1)
+	pattern = strings.Replace(pattern, quotedSingleLevel, "[^/]+", 1)
+
+	exactMatch := regexp.MustCompile("^" + pattern + "$")
+	if exactMatch.MatchString(file.OriginalRelativePath()) {
+		return true
+	}
+
+	localPath, ok := file.OriginalLocalPath()
+	if !ok {
+		return false
+	}
+	if isAbsPath {
+		return exactMatch.MatchString(localPath)
+	}
+	return regexp.MustCompile("(^|/)" + pattern + "$").MatchString(localPath)
 }
 
 func (s *FileMarksOpts) clearNils(input []*files.File) []*files.File {
