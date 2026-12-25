@@ -1,0 +1,45 @@
+80: http
+-1: negative
+1.5: float
+true: bool
+on: push
+null: nothing
+"404": string-number
+"true": string-bool
+"null": string-null
+"": empty
+"a: b": colon
+"#c": hash
+"- x": dash
+"*a": star
+"100%": percent
+plain_key: plain
+"200":
+  "300":
+  - "400": nested
+500: {}
+600: []
+
++++
+
+80: http
+-1: negative
+1.5: float
+true: bool
+true: push
+null: nothing
+"404": string-number
+"true": string-bool
+"null": string-null
+"": empty
+'a: b': colon
+'#c': hash
+'- x': dash
+'*a': star
+100%: percent
+plain_key: plain
+"200":
+  "300":
+    - "400": nested
+500: {}
+600: []

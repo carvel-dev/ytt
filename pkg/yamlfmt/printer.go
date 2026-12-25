@@ -73,11 +73,12 @@ func (p *Printer) print(val interface{}, ws whitespace, writer *writer) {
 	case *yamlmeta.Map:
 		for i, item := range typedVal.Items {
 			meta := p.printMeta(item, ws, writer, i == 0)
+			key := p.keyString(item.Key)
 			leafVal := p.leafValue(item.Value)
 			if !leafVal.IsLeaf || leafVal.IsMultiline() {
 				writer.AddContent(writerChunk{
 					Indent:         ws.Indent,
-					Content:        fmt.Sprintf("%s:%s", item.Key, meta.Suffix),
+					Content:        fmt.Sprintf("%s:%s", key, meta.Suffix),
 					AllowsInlining: len(meta.Suffix) == 0 && leafVal.IsLeaf,
 					InliningSpacer: " ",
 					CanBeInlined:   true,
@@ -90,7 +91,7 @@ func (p *Printer) print(val interface{}, ws whitespace, writer *writer) {
 				}
 				writer.AddContent(writerChunk{
 					Indent:       ws.Indent,
-					Content:      fmt.Sprintf("%s:%s%s", item.Key, val, meta.Suffix),
+					Content:      fmt.Sprintf("%s:%s%s", key, val, meta.Suffix),
 					CanBeInlined: true,
 				})
 			}
@@ -158,6 +159,18 @@ type printerLeafValue struct {
 
 func (v printerLeafValue) IsMultiline() bool {
 	return strings.Contains(v.String, "\n")
+}
+
+// keyString marshals a single line scalar key the same way as a value,
+// to keep its quoting and type. Other keys are written as they are.
+func (p *Printer) keyString(key interface{}) string {
+	switch key.(type) {
+	case nil, bool, int, int64, uint64, float64, string:
+		if leafKey := p.leafValue(key); !leafKey.IsMultiline() {
+			return leafKey.String
+		}
+	}
+	return fmt.Sprintf("%s", key)
 }
 
 func (p *Printer) leafValue(val interface{}) printerLeafValue {
