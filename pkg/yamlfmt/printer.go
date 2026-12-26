@@ -167,6 +167,11 @@ func (p *Printer) keyString(key interface{}) string {
 	switch key.(type) {
 	case nil, bool, int, int64, uint64, float64, string:
 		if leafKey := p.leafValue(key); !leafKey.IsMultiline() {
+			// keep whole floats distinct from ints: 1.0 marshals as "1"
+			_, isFloat := key.(float64)
+			if isFloat && !strings.ContainsAny(leafKey.String, ".eE") {
+				return leafKey.String + ".0"
+			}
 			return leafKey.String
 		}
 	}

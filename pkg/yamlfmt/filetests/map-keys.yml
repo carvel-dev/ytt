@@ -1,6 +1,8 @@
 80: http
 -1: negative
 1.5: float
+1: int
+1.0: whole-float
 true: bool
 on: push
 null: nothing
@@ -25,6 +27,8 @@ plain_key: plain
 80: http
 -1: negative
 1.5: float
+1: int
+1.0: whole-float
 true: bool
 true: push
 null: nothing
