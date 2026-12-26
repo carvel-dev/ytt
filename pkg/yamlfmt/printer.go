@@ -163,7 +163,7 @@ func (v printerLeafValue) IsMultiline() bool {
 
 // keyString marshals a single line scalar key the same way as a value,
 // to keep its quoting and type. Other keys are written as they are.
-func (p *Printer) keyString(key interface{}) string {
+func (p *Printer) keyString(key any) string {
 	switch key.(type) {
 	case nil, bool, int, int64, uint64, float64, string:
 		if leafKey := p.leafValue(key); !leafKey.IsMultiline() {
@@ -174,6 +174,8 @@ func (p *Printer) keyString(key interface{}) string {
 			}
 			return leafKey.String
 		}
+	default:
+		// not a scalar: written as it is, below
 	}
 	return fmt.Sprintf("%s", key)
 }
