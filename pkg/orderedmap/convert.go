@@ -4,8 +4,10 @@
 package orderedmap
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 )
 
 type Conversion struct {
@@ -85,9 +87,35 @@ func (c Conversion) fromUnorderedMaps(object interface{}) interface{} {
 			result[i] = c.fromUnorderedMaps(item)
 		}
 		return result
+
+	case json.Number:
+		return c.fromJSONNumber(typedObj)
+
 	default:
 		return typedObj
 	}
+}
+
+// fromJSONNumber keeps integers as integers. Numbers with a fraction or an
+// exponent, and integers that do not fit in 64 bits, become floats.
+func (Conversion) fromJSONNumber(number json.Number) any {
+	if intVal, err := number.Int64(); err == nil {
+		return intVal
+	}
+
+	const base, bits = 10, 64
+
+	uintVal, err := strconv.ParseUint(number.String(), base, bits)
+	if err == nil {
+		return uintVal
+	}
+
+	floatVal, err := number.Float64()
+	if err != nil {
+		panic(fmt.Sprintf("Expected a valid JSON number: %s", err))
+	}
+
+	return floatVal
 }
 
 func (Conversion) mapKeysFromInterfaceMap(m map[interface{}]interface{}) []interface{} {

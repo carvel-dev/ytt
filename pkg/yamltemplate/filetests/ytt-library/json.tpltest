@@ -21,6 +21,9 @@ encode:
 decode:
   test1: #@ json.decode("{}")
   test2: #@ json.decode('{"a":[1,2,3,{"c":456}],"b":"str"}')
+  numbers: #@ json.decode('[12345678, -1234567890123456789, 18446744073709551615, 1.0, 0.5, 1e3]')
+  round_trip: #@ json.encode(json.decode('{"id":1234567890123456789}'))
+  index: #@ ["a", "b"][json.decode("1")]
 
 +++
 
@@ -55,3 +58,12 @@ decode:
     - 3
     - c: 456
     b: str
+  numbers:
+  - 12345678
+  - -1234567890123456789
+  - 18446744073709551615
+  - 1
+  - 0.5
+  - 1000
+  round_trip: '{"id":1234567890123456789}'
+  index: b

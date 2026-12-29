@@ -98,7 +98,18 @@ func (b jsonModule) Decode(thread *starlark.Thread, f *starlark.Builtin, args st
 		return starlark.None, err
 	}
 
-	valDecoded = orderedmap.Conversion{valDecoded}.FromUnorderedMaps()
+	// The input is known to be valid here. Read it again without turning every
+	// number into a float, which would change large integers.
+	var valWithNumbers any
+
+	decoder := json.NewDecoder(strings.NewReader(valEncoded))
+	decoder.UseNumber()
+
+	if err := decoder.Decode(&valWithNumbers); err != nil {
+		return starlark.None, err
+	}
+
+	valDecoded = orderedmap.Conversion{valWithNumbers}.FromUnorderedMaps()
 
 	return core.NewGoValue(valDecoded).AsStarlarkValue(), nil
 }
