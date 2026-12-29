@@ -32,15 +32,19 @@ func (o Op) mergeDocument(
 	}
 
 	for _, leftIdx := range leftIdxs {
+		leftDoc := leftDocSets[leftIdx[0]].Items[leftIdx[1]]
 		replace := true
-		if leftDocSets[leftIdx[0]].Items[leftIdx[1]].Value != nil {
-			replace, err = o.apply(leftDocSets[leftIdx[0]].Items[leftIdx[1]].Value, newDoc.Value, matchChildDefaults)
+		if leftDoc.Value != nil {
+			replace, err = o.apply(
+				leftDoc.Value, newDoc.Value, matchChildDefaults,
+			)
 			if err != nil {
 				return err
 			}
 		}
 		if replace {
-			leftDocSets[leftIdx[0]].Items[leftIdx[1]].Value = newDoc.Value
+			leftDoc.Value = newDoc.Value
+			leftDoc.SetPosition(newDoc.Position)
 		}
 	}
 
