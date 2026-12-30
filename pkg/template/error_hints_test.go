@@ -64,6 +64,21 @@ end`,
     3 |   return 123`,
 		},
 		{
+			Input: `some_func(foo()
+var = 123`,
+			ErrMsg: `
+- got identifier, want ',' (hint: missing ',' here or ')' on an earlier line?)
+    3 | var = 123`,
+		},
+		{
+			Input: `some_func(
+var = 123
+other = 321`,
+			ErrMsg: `
+- got identifier, want ',' (hint: missing ',' here or ')' on an earlier line?)
+    4 | other = 321`,
+		},
+		{
 			Input: `if True & True:
   v = 123
 end`,
