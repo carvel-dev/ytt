@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	cmdtpl "carvel.dev/ytt/pkg/cmd/template"
@@ -37,12 +39,12 @@ If you want to include those results, use the --output-files or --dangerous-empt
 
 	stdout := bytes.NewBufferString("")
 	stderr := bytes.NewBufferString("")
-	ui := ui.NewCustomWriterTTY(false, stdout, stderr)
+	testUI := ui.NewCustomWriterTTY(false, stdout, stderr)
 	opts := cmdtpl.NewOptions()
 	rfsOpts := cmdtpl.RegularFilesSourceOpts{OutputType: cmdtpl.OutputType{Types: []string{"yaml"}}}
-	rfs := cmdtpl.NewRegularFilesSource(rfsOpts, ui)
+	rfs := cmdtpl.NewRegularFilesSource(rfsOpts, testUI)
 
-	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, ui)
+	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, testUI)
 	require.NoError(t, out.Err)
 
 	err := rfs.Output(out)
@@ -73,12 +75,12 @@ organization=Acme Widgets Inc.`)
 
 	stdout := bytes.NewBufferString("")
 	stderr := bytes.NewBufferString("")
-	ui := ui.NewCustomWriterTTY(false, stdout, stderr)
+	testUI := ui.NewCustomWriterTTY(false, stdout, stderr)
 	opts := cmdtpl.NewOptions()
 	rfsOpts := cmdtpl.RegularFilesSourceOpts{OutputType: cmdtpl.OutputType{Types: []string{"yaml"}}, OutputFiles: outputDir}
-	rfs := cmdtpl.NewRegularFilesSource(rfsOpts, ui)
+	rfs := cmdtpl.NewRegularFilesSource(rfsOpts, testUI)
 
-	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, ui)
+	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, testUI)
 	require.NoError(t, out.Err)
 
 	err = rfs.Output(out)
@@ -117,13 +119,13 @@ func Test_FileMark_YAML_Shows_No_Warning(t *testing.T) {
 
 	stdout := bytes.NewBufferString("")
 	stderr := bytes.NewBufferString("")
-	ui := ui.NewCustomWriterTTY(false, stdout, stderr)
+	testUI := ui.NewCustomWriterTTY(false, stdout, stderr)
 	opts := cmdtpl.NewOptions()
 	opts.FileMarksOpts.FileMarks = []string{"yaml.txt:type=yaml-plain"}
 	rfsOpts := cmdtpl.RegularFilesSourceOpts{OutputType: cmdtpl.OutputType{Types: []string{"yaml"}}}
-	rfs := cmdtpl.NewRegularFilesSource(rfsOpts, ui)
+	rfs := cmdtpl.NewRegularFilesSource(rfsOpts, testUI)
 
-	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, ui)
+	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, testUI)
 	require.NoError(t, out.Err)
 
 	err := rfs.Output(out)
@@ -248,6 +250,43 @@ func TestFileMarkMultipleExcludes(t *testing.T) {
 	opts.FileMarksOpts.FileMarks = []string{"a.yml:exclude=true", "b.yml:exclude=true", "d*.yml:exclude=true"}
 
 	runAndCompareWithOpts(t, opts, filesToProcess, "config: bar\n")
+}
+
+func Test_OutputFiles_PreservesInputPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("permission bits are platform-specific")
+	}
+
+	const inputPerm = 0o764
+
+	inputDir := t.TempDir()
+	inputPath := filepath.Join(inputDir, "config.yaml")
+	require.NoError(t, os.WriteFile(inputPath, []byte("key: value"), inputPerm))
+	require.NoError(t, os.Chmod(inputPath, inputPerm))
+
+	filesToProcess, err := files.NewSortedFilesFromPaths(
+		[]string{inputPath}, files.SymlinkAllowOpts{AllowAll: true},
+	)
+	require.NoError(t, err)
+
+	outputDir := filepath.Join(t.TempDir(), "out")
+	stdout := bytes.NewBufferString("")
+	stderr := bytes.NewBufferString("")
+	testUI := ui.NewCustomWriterTTY(false, stdout, stderr)
+	opts := cmdtpl.NewOptions()
+	rfsOpts := cmdtpl.RegularFilesSourceOpts{
+		OutputType:  cmdtpl.OutputType{Types: []string{"yaml"}},
+		OutputFiles: outputDir,
+	}
+	rfs := cmdtpl.NewRegularFilesSource(rfsOpts, testUI)
+
+	out := opts.RunWithFiles(cmdtpl.Input{Files: filesToProcess}, testUI)
+	require.NoError(t, out.Err)
+	require.NoError(t, rfs.Output(out))
+
+	stat, err := os.Stat(filepath.Join(outputDir, "config.yaml"))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(inputPerm), stat.Mode().Perm())
 }
 
 func assertStdoutAndStderr(t *testing.T, stdout *bytes.Buffer, stderr *bytes.Buffer, expectedStdOut string, expectedStdErr string) {
