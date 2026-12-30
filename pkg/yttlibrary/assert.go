@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"carvel.dev/ytt/pkg/orderedmap"
+	"carvel.dev/ytt/pkg/template"
 	"carvel.dev/ytt/pkg/template/core"
 	"github.com/k14s/starlark-go/starlark"
 	"github.com/k14s/starlark-go/starlarkstruct"
@@ -114,8 +115,10 @@ func (m AssertModule) TryTo(thread *starlark.Thread, _ *starlark.Builtin, args s
 		return starlark.None, fmt.Errorf("expected argument to be a function, but was %T", lambda)
 	}
 
+	restore := template.SaveEvalStack(thread)
 	retVal, err := starlark.Call(thread, lambda, nil, nil)
 	if err != nil {
+		restore()
 		return starlark.Tuple{starlark.None, starlark.String(err.Error())}, nil
 	}
 	return starlark.Tuple{retVal, starlark.None}, nil

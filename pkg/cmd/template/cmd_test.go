@@ -88,6 +88,86 @@ end`)
 	assert.Equal(t, expectedYAMLTplData, string(file.Bytes()))
 }
 
+func TestTemplateReplaceFromLoadedModule(t *testing.T) {
+	config := []byte(`
+#@ load("job.lib.yml", "job")
+jobs:
+- _: #@ job("build")
+- _: #@ job("test")`)
+
+	job := []byte(`
+#@ load("@ytt:template", "template")
+#@ load("labels.star", "labels")
+#@ def config(name):
+name: #@ name
+metadata:
+  _: #@ labels(name)
+#@ end
+#@ def job(name):
+#@   return template.replace(config(name))
+#@ end`)
+
+	labels := []byte(`
+load("@ytt:template", "template")
+def labels(name):
+  return template.replace({"app": name})
+end`)
+
+	filesToProcess := files.NewSortedFiles([]*files.File{
+		files.MustNewFileFromSource(files.NewBytesSource("config.yml", config)),
+		files.MustNewFileFromSource(files.NewBytesSource("job.lib.yml", job)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("labels.star", labels)),
+	})
+
+	runAndCompare(t, filesToProcess, `jobs:
+- name: build
+  metadata:
+    app: build
+- name: test
+  metadata:
+    app: test
+`)
+}
+
+func TestTemplateReplaceAfterCaughtModuleError(t *testing.T) {
+	config := []byte(`
+#@ load("@ytt:assert", "assert")
+#@ load("@ytt:template", "template")
+#@ load("helper.lib.yml", "bad")
+#@ _, err = assert.try_to(bad)
+_: #@ template.replace({"caught": err != None})`)
+	helper := []byte(`
+#@ load("@ytt:assert", "assert")
+#@ def bad():
+value: #@ assert.fail("expected failure")
+#@ end`)
+
+	filesToProcess := files.NewSortedFiles([]*files.File{
+		files.MustNewFileFromSource(files.NewBytesSource("config.yml", config)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("helper.lib.yml", helper)),
+	})
+	runAndCompare(t, filesToProcess, "caught: true\n")
+}
+
+func TestTemplateReplaceWithoutTemplateContext(t *testing.T) {
+	config := []byte(`#@ load("config.star", "value")
+result: #@ value`)
+	module := []byte(`
+load("@ytt:template", "template")
+value = template.replace({})`)
+
+	input := cmdtpl.Input{Files: []*files.File{
+		files.MustNewFileFromSource(files.NewBytesSource("config.yml", config)),
+		files.MustNewFileFromSource(
+			files.NewBytesSource("config.star", module)),
+	}}
+	out := cmdtpl.NewOptions().RunWithFiles(input, ui.NewTTY(false))
+	require.ErrorContains(t, out.Err,
+		"template.replace: requires an active template context")
+}
+
 func TestDataListRelativeToDir(t *testing.T) {
 	yamlTplData := []byte(`
 #@ load("@ytt:data", "data")

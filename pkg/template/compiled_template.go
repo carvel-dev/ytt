@@ -4,6 +4,7 @@
 package template
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -18,6 +19,27 @@ import (
 type EvaluationCtxDialectName string
 type EvaluationCtxDialects map[EvaluationCtxDialectName]EvaluationCtxDialect
 
+const threadEvalCtxKey = "ytt.eval_ctx"
+
+type evaluationStack struct {
+	ctxs []*EvaluationCtx
+}
+
+func (s *evaluationStack) current() *EvaluationCtx {
+	return s.ctxs[len(s.ctxs)-1]
+}
+
+// SaveEvalStack returns a function that unwinds contexts left open when a
+// Starlark error skips the generated end-context instructions.
+func SaveEvalStack(thread *starlark.Thread) func() {
+	stack, ok := thread.Local(threadEvalCtxKey).(*evaluationStack)
+	if !ok {
+		return func() {}
+	}
+	depth := len(stack.ctxs)
+	return func() { stack.ctxs = stack.ctxs[:depth] }
+}
+
 type CompiledTemplate struct {
 	name         string
 	code         []Line
@@ -25,7 +47,7 @@ type CompiledTemplate struct {
 	nodes        *Nodes
 	evalDialects EvaluationCtxDialects
 	rootCtx      *EvaluationCtx
-	ctxs         []*EvaluationCtx
+	stack        evaluationStack
 }
 
 // NewCompiledTemplate creates a CompiledTemplate containing the generated code,
@@ -222,7 +244,8 @@ func (e *CompiledTemplate) eval(
 
 	// clear before execution
 	e.rootCtx = nil
-	e.ctxs = nil
+	e.stack = evaluationStack{}
+	thread.SetLocal(threadEvalCtxKey, &e.stack)
 
 	updatedGlobals, err := prog.Init(thread, globals)
 	if err != nil {
@@ -231,7 +254,7 @@ func (e *CompiledTemplate) eval(
 
 	updatedGlobals.Freeze()
 
-	if len(e.ctxs) > 0 {
+	if len(e.stack.ctxs) > 0 {
 		panic("expected all ctxs to end")
 	}
 
@@ -275,6 +298,17 @@ func (e *CompiledTemplate) tplSetCtxType(
 	return starlark.None, nil
 }
 
+// Loaded functions keep the instructions and nodes of their defining template,
+// but build their result on the caller's stack. A helper without any nodes of
+// its own (e.g. one returning template.replace(...)) uses the caller's context.
+func (e *CompiledTemplate) evalStack(thread *starlark.Thread) *evaluationStack {
+	if stack, ok := thread.Local(threadEvalCtxKey).(*evaluationStack); ok {
+		return stack
+	}
+	// Callbacks such as overlay functions can run outside Eval on a new thread.
+	return &e.stack
+}
+
 func (e *CompiledTemplate) tplStartCtx(
 	thread *starlark.Thread, _ *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
@@ -284,10 +318,11 @@ func (e *CompiledTemplate) tplStartCtx(
 		return starlark.None, err
 	}
 
-	e.ctxs = append(e.ctxs, e.newCtx(EvaluationCtxDialectName(ctxType)))
+	stack := e.evalStack(thread)
+	stack.ctxs = append(stack.ctxs, e.newCtx(EvaluationCtxDialectName(ctxType)))
 
-	if len(e.ctxs) == 1 && e.rootCtx == nil {
-		e.rootCtx = e.ctxs[0]
+	if len(stack.ctxs) == 1 && e.rootCtx == nil {
+		e.rootCtx = stack.ctxs[0]
 	}
 
 	return starlark.None, nil
@@ -297,21 +332,22 @@ func (e *CompiledTemplate) tplEndCtx(
 	thread *starlark.Thread, _ *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	if len(e.ctxs) == 0 {
+	stack := e.evalStack(thread)
+	if len(stack.ctxs) == 0 {
 		panic("unexpected ctx end")
 	}
 
 	var returnVal starlark.Value
 	switch args.Len() {
 	case 0:
-		returnVal = e.ctxs[len(e.ctxs)-1].RootNodeAsStarlarkValue()
+		returnVal = stack.current().RootNodeAsStarlarkValue()
 	case 1:
 		returnVal = args.Index(0)
 	default:
 		return starlark.None, fmt.Errorf("expected zero or one argument")
 	}
 
-	e.ctxs = e.ctxs[:len(e.ctxs)-1]
+	stack.ctxs = stack.ctxs[:len(stack.ctxs)-1]
 	return returnVal, nil
 }
 
@@ -319,40 +355,47 @@ func (e *CompiledTemplate) tplSetNode(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.ctxs[len(e.ctxs)-1].TplSetNode(thread, f, args, kwargs)
+	return e.evalStack(thread).current().TplSetNode(thread, f, args, kwargs)
 }
 
 func (e *CompiledTemplate) tplSetMapItemKey(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.ctxs[len(e.ctxs)-1].TplSetMapItemKey(thread, f, args, kwargs)
+	ctx := e.evalStack(thread).current()
+	return ctx.TplSetMapItemKey(thread, f, args, kwargs)
 }
 
 func (e *CompiledTemplate) tplStartNodeAnnotation(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.ctxs[len(e.ctxs)-1].TplStartNodeAnnotation(thread, f, args, kwargs)
+	ctx := e.evalStack(thread).current()
+	return ctx.TplStartNodeAnnotation(thread, f, args, kwargs)
 }
 
 func (e *CompiledTemplate) tplCollectNodeAnnotation(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.ctxs[len(e.ctxs)-1].TplCollectNodeAnnotation(thread, f, args, kwargs)
+	ctx := e.evalStack(thread).current()
+	return ctx.TplCollectNodeAnnotation(thread, f, args, kwargs)
 }
 
 func (e *CompiledTemplate) tplStartNode(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.ctxs[len(e.ctxs)-1].TplStartNode(thread, f, args, kwargs)
+	return e.evalStack(thread).current().TplStartNode(thread, f, args, kwargs)
 }
 
 func (e *CompiledTemplate) TplReplaceNode(
 	thread *starlark.Thread, f *starlark.Builtin,
 	args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 
-	return e.ctxs[len(e.ctxs)-1].TplReplace(thread, f, args, kwargs)
+	stack := e.evalStack(thread)
+	if len(stack.ctxs) == 0 {
+		return starlark.None, errors.New("requires an active template context")
+	}
+	return stack.current().TplReplace(thread, f, args, kwargs)
 }
