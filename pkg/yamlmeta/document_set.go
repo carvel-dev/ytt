@@ -62,7 +62,10 @@ func (ds *DocumentSet) AsBytesWithPrinter(printerFunc func(io.Writer) DocumentPr
 		if item.injected || item.IsEmpty() {
 			continue
 		}
-		printer.Print(item)
+		err := printer.Print(item)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	return buf.Bytes(), nil
