@@ -22,7 +22,7 @@ function NewTemplates(parentEl, templatesOpts) {
 
     $(".config-boxes", parentEl).append(
       '<div id="'+configId+'-box">'+
-        '<button id="'+configId+'-delete" class="button">x</button>'+
+        '<button id="'+configId+'-delete" type="button" class="button">x</button>'+
         '<input id="'+configId+'-name" value="'+opts.name+'"/>'+
         '<textarea id="'+configId+'-data">'+opts.text+'</textarea><br/>'+
       '</div>'
