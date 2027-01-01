@@ -72,6 +72,9 @@ func (p *Position) GetFile() string {
 }
 
 func (p *Position) AsCompactString() string {
+	if p == nil {
+		return "?"
+	}
 	filePrefix := p.file
 	if len(filePrefix) > 0 {
 		filePrefix += ":"
