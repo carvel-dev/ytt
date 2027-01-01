@@ -1,0 +1,22 @@
+#@ load("@ytt:overlay", "overlay")
+
+#@ def test_left():
+client1:
+  secret: one
+#@ end
+
+#@ def test_right():
+#@overlay/match by="secret", expects=0
+#@overlay/replace or_add=True
+client1:
+  secret: two
+#@ end
+
+test: #@ overlay.apply(test_left(), test_right())
+
++++
+
+ERR:
+- overlay.apply: Map item (key 'client1') on line stdin:11: Expected key to not already exist, but found it on line stdin:4
+    in <toplevel>
+      stdin:15 | test: #@ overlay.apply(test_left(), test_right())

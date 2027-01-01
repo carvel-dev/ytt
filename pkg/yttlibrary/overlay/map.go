@@ -4,6 +4,9 @@
 package overlay
 
 import (
+	"fmt"
+	"reflect"
+
 	"carvel.dev/ytt/pkg/yamlmeta"
 )
 
@@ -30,8 +33,7 @@ func (o Op) mergeMapItem(leftMap *yamlmeta.Map, newItem *yamlmeta.MapItem,
 
 	if len(leftIdxs) == 0 {
 		// No need to traverse further
-		leftMap.Items = append(leftMap.Items, newItem)
-		return nil
+		return addMapItem(leftMap, newItem)
 	}
 
 	for _, leftIdx := range leftIdxs {
@@ -131,13 +133,29 @@ func (o Op) replaceMapItem(leftMap *yamlmeta.Map, newItem *yamlmeta.MapItem,
 			return err
 		}
 
-		leftMap.Items = append(leftMap.Items, newItem.DeepCopy())
-		err = leftMap.Items[len(leftMap.Items)-1].SetValue(newVal)
+		addedItem := newItem.DeepCopy()
+		err = addedItem.SetValue(newVal)
 		if err != nil {
 			return err
 		}
+		return addMapItem(leftMap, addedItem)
 	}
 
+	return nil
+}
+
+// addMapItem appends newItem to leftMap. It is an error if leftMap already has
+// that key, which a matcher that goes by something else does not notice.
+func addMapItem(leftMap *yamlmeta.Map, newItem *yamlmeta.MapItem) error {
+	for _, item := range leftMap.Items {
+		if reflect.DeepEqual(item.Key, newItem.Key) {
+			return fmt.Errorf(
+				"Expected key to not already exist, but found it on %s",
+				item.Position.AsString())
+		}
+	}
+
+	leftMap.Items = append(leftMap.Items, newItem)
 	return nil
 }
 
